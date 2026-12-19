@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SmartBox EDU · виртуальный стенд СКУД</title>
+<meta name="description" content="Учебный стенд контроля доступа SmartBox EDU в браузере: 3D-модель, карты RFID/NFC, пульт 433 МГц, ИК, терминал, веб-панель и 4 лабораторные по безопасности.">
+<link rel="stylesheet" href="css/app.css?v=22">
+</head>
+<body>
+<canvas id="c" aria-label="3D-модель стенда SmartBox EDU"></canvas>
+<div id="no3d" hidden>3D-модель не загрузилась (нужен интернет для библиотеки three.js или браузер с WebGL). Всё остальное работает: вкладки справа.</div>
+
+<header class="top">
+  <div class="brand"><span class="logo">SB</span><div><b>SmartBox EDU</b><small>виртуальный стенд СКУД</small></div></div>
+  <nav class="tabs" role="tablist" aria-label="Разделы">
+    <button role="tab" data-tab="stand" class="on">Стенд</button>
+    <button role="tab" data-tab="labs">Лабораторные</button>
+    <button role="tab" data-tab="term">Терминал</button>
+    <button role="tab" data-tab="panel">Веб-панель</button>
+    <button role="tab" data-tab="air">Эфир 433</button>
+    <button role="tab" data-tab="teacher">Преподаватель</button>
+  </nav>
+  <div class="me">
+    <button id="flagsBtn" class="chip" title="Сданные флаги">🚩 <span id="flagsCount">0/11</span></button>
+    <button id="userBtn" class="chip" title="Учётная запись студента">👤 <span id="userName">student01</span></button>
+    <button id="helpBtn" class="chip" title="Как пользоваться">?</button>
+  </div>
+</header>
+
+<aside class="hud" aria-live="polite">
+  <div class="oledbox" id="oledBox" title="Экран стенда (клик: скопировать текст)">
+    <div class="oled" id="oledMirror"><div>SmartBox EDU</div><div></div><div></div></div>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div class="enroll" id="enrollBox" hidden></div>
+</aside>
+
+<div id="hot" class="hotlayer"></div>
+<div id="tip" class="tip" hidden></div>
+
+<section class="dock" id="dock">
+  <button class="dockToggle" id="dockToggle" title="Свернуть или развернуть панель">⟩</button>
+
+  <div class="pane on" data-pane="stand">
+    <h2>Стенд целиком</h2>
+    <p class="lead">Это точная 3D-модель учебного стенда: основание 352×170 мм, шлагбаум, здание с двумя дверями, Raspberry Pi и Arduino. Всё работает как на настоящем: кликайте метки на модели.</p>
+    <div class="quick">
+      <button data-act="wallet">💳 Приложить карту</button>
+      <button data-act="remote433">🚗 Пульт 433 МГц</button>
+      <button data-act="ir">📺 ИК-пульт</button>
+      <button data-act="uno">🔌 Порт Uno</button>
+    </div>
+    <div class="row wrap" id="views">
+      <button data-v="iso">Изометрия</button><button data-v="front">Спереди</button><button data-v="top">Сверху</button>
+      <button data-v="gate">Шлагбаум</button><button data-v="doors">Двери</button>
+    </div>
+    <label class="lbl" for="explode">Разнесение деталей</label>
+    <input id="explode" type="range" min="0" max="100" value="0">
+    <div class="row wrap">
+      <button id="tWires" class="on">Провода</button><button id="tGhost" class="on">Электроника</button>
+      <button id="tWire">Каркас</button><button id="tSpin">Вращать</button><button id="tLabels" class="on">Метки</button>
+    </div>
+    <div id="partCard" class="card" hidden></div>
+    <h3>Детали</h3>
+    <div id="partList" class="partlist"></div>
+  </div>
+
+  <div class="pane" data-pane="labs">
+    <h2>Лабораторные работы</h2>
+    <p class="lead">Каждая лаба: сначала атака на учебную слабость, потом исправление и проверка. Шаги отмечаются сами, когда вы их выполняете на стенде. Команды кликабельны: они вставляются в терминал.</p>
+    <div id="labList"></div>
+  </div>
+
+  <div class="pane" data-pane="term">
+    <div class="paneHead"><h2>Терминал · SSH на Pi стенда</h2><span class="muted">Tab, ↑↓, Ctrl+C</span></div>
+    <div class="term" id="term" tabindex="-1">
+      <div id="termOut" class="termOut" aria-live="polite"></div>
+      <form id="termForm" class="termLine"><span id="termPrompt"></span><input id="termIn" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Команда"></form>
+    </div>
+  </div>
+
+  <div class="pane" data-pane="panel">
+    <div class="browser">
+      <form class="addr" id="addrForm"><span>🔒︎</span><input id="addr" value="http://smartbox.lab/" aria-label="Адрес"><button>Перейти</button></form>
+      <div id="page" class="page"></div>
+    </div>
+  </div>
+
+  <div class="pane" data-pane="air">
+    <h2>Эфир 433 МГц</h2>
+    <p class="lead">Эфир общий: любой может слушать и передавать (как с SDR и «копировщиком пультов»). Приёмник шлагбаума слушает его же.</p>
+    <div class="row wrap">
+      <button id="airListen">▶ Слушать эфир</button>
+      <button id="airOwner">🚗 Владелец жмёт пульт</button>
+    </div>
+    <form class="row" id="airTx"><input id="airCode" placeholder="кадр, hex (4–16 символов)" autocomplete="off" spellcheck="false"><button>📡 Передать</button></form>
+    <div id="airReply" class="reply"></div>
+    <div class="tablewrap"><table class="tbl"><thead><tr><th>Время</th><th>Кадр</th><th></th></tr></thead><tbody id="airFrames"><tr><td colspan="3" class="muted">Включите прослушивание, чтобы видеть кадры.</td></tr></tbody></table></div>
+    <details class="explain"><summary>Как устроен кадр</summary><div>
+      <p><b>static</b>: пульт всегда шлёт одно и то же (по умолчанию <code>A5C3F1</code>). <b>rolling</b>: 8 hex-цифр, первые 4 счётчик, вторые 4 проверочная часть, зависящая от ключа. Приёмник принимает только счётчик больше последнего (окно 16).</p>
+      <p>Передатчик стенда ограничен: 2 кадра в секунду на весь стенд.</p></div></details>
+  </div>
+
+  <div class="pane" data-pane="teacher"><div id="teacher"></div></div>
+</section>
+
+<footer class="log" id="log">
+  <button id="logToggle" class="logHead" aria-expanded="false"><b>Журнал стенда</b> <span id="logLast" class="muted"></span><span class="caret">▴</span></button>
+  <div class="logBody" id="logBody"><table class="tbl"><tbody id="logRows"></tbody></table></div>
+</footer>
+
+<div id="pop" class="pop" hidden role="dialog" aria-modal="false"></div>
+<div id="modal" class="modal" hidden><div class="modalBox" id="modalBox" role="dialog" aria-modal="true"></div></div>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>window.THREE || document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
+<script src="js/model.js?v=22"></script>
+<script src="js/content.js?v=22"></script>
+<script src="js/sim.js?v=22"></script>
+<script src="js/shell.js?v=22"></script>
+<script src="js/scene.js?v=22"></script>
+<script src="js/ui.js?v=22"></script>
+<script src="js/hands.js?v=22"></script>
+<script src="js/pitch.js?v=22"></script>
+</body>
+</html>
