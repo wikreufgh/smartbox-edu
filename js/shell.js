@@ -740,6 +740,14 @@ CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);`;
     const X = window.SBX, req = l => X.labCommand(l), io = this.io;
     const c = a[0];
     if (!c || c === '-h' || c === '--help' || c === 'help') return { out: SBX_DOC + '\n' };
+    // demo mode (no licence): lab 1 only. No licence module (tests): everything open
+    const LIC = window.SBXLicense;
+    const LOCKED = n => 'sbx: лаба ' + n + ' открыта в полной версии SmartBox EDU (лицензия колледжа). В демо доступна лаба 1.';
+    if ((c === 'task' || c === 'check') && a[1] && LIC && /^[2-4]$/.test(a[1]) && !LIC.labOpen(a[1])) return { err: LOCKED(a[1]) };
+    if (c === 'submit' && a.length === 2 && LIC) {
+      const fk = Object.keys(X.S.flags).find(k => X.S.flags[k] === a[1]);
+      if (fk && !LIC.flagOpen(fk)) return { err: 'sbx: этот флаг засчитывается в полной версии SmartBox EDU (лицензия колледжа). В демо сдаются флаги лабы 1.' };
+    }
     if (c === 'task' && a.length >= 2) {
       const t = window.SBX_CONTENT.TASKS[a[1]];
       if (!t) return { err: 'sbx: tasks are 1, 2, 3, 4' };

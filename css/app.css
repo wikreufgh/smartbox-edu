@@ -422,3 +422,54 @@ body.presenting .table,body.presenting .hud,body.presenting .hotlayer,body.prese
   .coachTitle{font-size:15px}
   .coachFlow{font-size:11px}
 }
+
+/* ---------------------------------------------------------------- product: licence, demo, work, results, help */
+.licChip{color:#ffd36b;border-color:#6d5a2b}
+.licChip.full{color:var(--ok);border-color:#2f6d50}
+.demoBar{background:#2a2412;border:1px solid #8a6d2b;border-radius:10px;padding:9px 12px;margin:4px 0 10px;font-size:13.5px;color:#f3e3b5}
+.demoBar .row{margin-top:8px}
+.workBar{display:flex;gap:10px;align-items:center;justify-content:space-between;background:#13261c;border:1px solid #2f6d50;border-radius:10px;padding:9px 12px;margin:4px 0 10px;flex-wrap:wrap}
+.workBar b{display:block}.workBar span{font-size:12.5px;color:#bfeccf}.workBar>div:first-child{flex:1;min-width:200px}
+.workBar .row{display:flex;gap:6px}
+.lab.locked{opacity:.85}.lab.locked summary .tt small{color:#ffd36b}
+.licCard b{display:block;color:var(--ok)}.licCard span{color:var(--muted);font-size:13px}
+.plain{padding-left:18px;margin:8px 0}.plain li{margin:5px 0}
+.linkish{background:transparent;border:0;padding:2px 0;color:#9cc6ff;text-decoration:underline;text-underline-offset:3px}
+.linkish:hover{color:#fff}
+.roles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0 4px}
+.roles button{text-align:left;padding:14px;border-radius:12px;background:#162132;border-color:#2b3a50;display:flex;flex-direction:column;gap:4px}
+.roles button:hover{border-color:var(--accent);background:#1a2a42}
+.roles b{font-size:16px}.roles span{font-size:12.5px;color:var(--muted)}
+.tSteps{padding-left:22px}.tSteps li{margin:8px 0}.tSteps b{display:block}.tSteps span{font-size:13.5px;color:#cfd7e2}
+.helpTabs{flex-wrap:wrap}.helpTabs button{flex:1 1 auto;font-size:13px}
+.helpBody{font-size:14px;line-height:1.5;min-height:180px}
+.cmpT{width:100%;margin:6px 0 12px;font-size:13.5px}.cmpT td:nth-child(n+2),.cmpT th:nth-child(n+2){text-align:center;width:70px}
+.buyGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}
+.buyGrid>div{background:#162132;border:1px solid #2b3a50;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:3px}
+.buyGrid span{font-size:12.5px;color:var(--muted)}.buyGrid em{font-style:normal;font-weight:700;color:#ffd36b;margin-top:4px}
+.contacts{display:inline-flex;flex-wrap:wrap;gap:6px 14px}.contacts a{color:#9cc6ff;white-space:nowrap}
+.pPrice{font-weight:700;color:#ffd36b;margin:6px 0 0}
+.wSum{background:#151c27;border:1px solid var(--line);border-radius:9px;padding:8px 10px;margin:12px 0 4px;font-size:13px}
+#wCode,#rIn,#lKey{font-family:var(--mono);font-size:12px;resize:vertical}
+.filebtn{display:inline-flex;align-items:center;background:var(--chip);border:1px solid var(--line);border-radius:8px;padding:6px 11px;cursor:pointer}
+.filebtn:hover{border-color:var(--accent)}
+.results td,.results th{white-space:nowrap}
+.results td.y{color:var(--ok);text-align:center;font-weight:600}.results td.p{color:var(--warn);text-align:center}.results td.n{color:#4a5668;text-align:center}
+.results th.r{text-align:center}
+.results .x{background:transparent;border:0;color:var(--muted);padding:0 4px}
+.wtag{color:var(--warn);cursor:help}
+.workView{max-height:55vh;overflow:auto}
+@media (max-width:700px){.roles,.buyGrid{grid-template-columns:1fr}}
+/* header on mid-size screens: icons only for the chips, so every tab stays visible */
+@media (min-width:901px) and (max-width:1400px){
+  .top{gap:8px}
+  .brand small{display:none}
+  .tabs button{padding:7px 9px}
+  .me .lbl2,.me #userName{display:none}
+  .me .chip{padding:4px 9px}
+}
+@media (min-width:901px) and (max-width:1100px){ .brand div{display:none} .tabs button{padding:6px 7px;font-size:13.5px} }
+.manualView{position:fixed;inset:0;z-index:60;background:#0b1017f2;display:flex;flex-direction:column}
+.mvBar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:#121923;flex-wrap:wrap}
+.mvBar .muted{flex:1;font-size:12.5px}
+.manualView iframe{flex:1;border:0;background:#fff;width:min(900px,100%);margin:0 auto}

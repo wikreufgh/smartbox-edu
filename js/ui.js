@@ -547,9 +547,18 @@
 
   // ------------------------------------------------------------------ labs
   const mdone = m => { const ms = S().milestones; return (Array.isArray(m) ? m : [m]).every(x => !!ms[x]); };
+  const LIC = window.SBXLicense;
+  const PROD = () => window.SBXProduct;
   function renderLabs() {
     const subs = (S().submissions[S().user]) || {};
-    $('#labList').innerHTML = C.LABS.map(L => {
+    const full = LIC.full(), li = LIC.info();
+    const head = (full ? '' : '<div class="demoBar"><b>' + (li && li.expired ? '⏳ Лицензия закончилась.' : '🎁 Демо-версия.') + '</b> Открыты знакомство, весь стенд и лаба 1. Лабы 2–4, бонус, кабинет преподавателя и методички: в полной версии.' +
+      '<div class="row wrap"><button class="on" data-lic="1">🔑 Ввести ключ</button><button data-buy="1">Как получить</button></div></div>') +
+      '<div class="workBar"><div><b>📤 Сдать работу преподавателю</b><span>Получите код или файл с вашими результатами и ответами и отправьте преподавателю.</span></div><div class="row"><button data-manual="1" title="Задания, теория и вопросы для печати">🖨 Методичка</button><button class="on" data-work="1">Сдать работу</button></div></div>';
+    $('#labList').innerHTML = head + C.LABS.map(L => {
+      if (!LIC.labOpen(L.n)) return '<details class="lab locked" data-n="' + L.n + '"><summary><span class="num">' + L.icon + '</span><span class="tt"><b>' + (L.bonus ? 'Бонус' : 'Лаба ' + L.n) + '. ' + esc(L.short) + '</b><small>🔒 в полной версии</small></span></summary><div class="body">' +
+        '<div class="goal"><b>Цель.</b> ' + esc(L.goal) + '</div><p class="muted">В полной версии: пошаговое задание базового и продвинутого уровня, теория, вопросы для отчёта, флаги за атаку и за исправление, автопроверка.</p>' +
+        '<div class="row wrap"><button class="on" data-lic="1">🔑 Ввести ключ лицензии</button><button data-buy="1">Как получить полную версию</button></div></div></details>';
       const steps = L.steps.filter(s => s.m);
       const done = steps.filter(s => mdone(s.m)).length;
       const pct = steps.length ? Math.round(done / steps.length * 100) : 0;
@@ -574,9 +583,14 @@
     $$('#labList [data-act]').forEach(b => b.onclick = ev => act(b.dataset.act, ev));
     $$('#labList [data-run]').forEach(b => b.onclick = () => runInTerminal(b.dataset.run));
     $$('#labList [data-lvl]').forEach(b => b.onclick = () => { const n = +b.closest('details').dataset.n; ui.level[n] = b.dataset.lvl; saveUi(); renderLabs(); });
+    $$('#labList [data-lic]').forEach(b => b.onclick = () => PROD() && PROD().openLicense());
+    $$('#labList [data-buy]').forEach(b => b.onclick = () => PROD() && PROD().openBuy());
+    $$('#labList [data-work]').forEach(b => b.onclick = () => PROD() && PROD().submitWork());
     $$('#labList form[data-submit]').forEach(f => f.onsubmit = e => {
       e.preventDefault();
       const v = f.querySelector('input').value.trim();
+      const fk = Object.keys(S().flags).find(k => S().flags[k] === v);
+      if (fk && !LIC.flagOpen(fk)) { toast('Этот флаг засчитывается в полной версии. В демо сдаются флаги лабы 1.', 'warn'); return; }
       const k = X.submit(v);
       if (k) toast('Флаг принят: ' + esc(X.FLAG_TITLES[k]), 'ok'); else toast('Неверный флаг. Формат: SBX{...}, копируйте с экрана стенда.', 'err');
       renderLabs();
@@ -608,8 +622,18 @@
   let teacherIn = false;
   function renderTeacher() {
     const box = $('#teacher'), Tc = X.teacher;
+    if (!LIC.teacher()) {
+      const li = LIC.info();
+      const why = li && li.expired ? '⏳ Срок лицензии закончился ' + esc(LIC.ruDate(li.until)) + '. ' : '';
+      box.innerHTML = '<h2>Кабинет преподавателя</h2><p class="lead">' + why + (LIC.full() ? 'У вас ключ студента: он открывает все лабораторные. Кабинет, решения и методичка преподавателя открываются ключом преподавателя.' : 'Кабинет открывается в полной версии по ключу преподавателя.') + '</p>' +
+        '<ul class="plain"><li>📥 Сбор работ группы: студенты присылают коды, вы видите таблицу и выгружаете её в Excel.</li><li>🔗 Ссылка для студентов: одним кликом открывает им полную версию.</li><li>🎚 Режимы лабораторных, флаги, карта директора, сброс стенда.</li><li>📘 Решения и критерии, методички для печати.</li></ul>' +
+        '<div class="row wrap"><button class="on" id="tLic">🔑 Ввести ключ лицензии</button><button id="tBuy">Как получить</button></div>';
+      $('#tLic').onclick = () => PROD() && PROD().openLicense();
+      $('#tBuy').onclick = () => PROD() && PROD().openBuy();
+      return;
+    }
     if (!Tc.hasPassword()) {
-      box.innerHTML = '<h2>Кабинет преподавателя</h2><p class="lead">На настоящем стенде пароль задаётся командой <code>sudo smartbox-secrets teacher</code>. Здесь задайте его один раз для этого браузера.</p>' +
+      box.innerHTML = '<h2>Кабинет преподавателя</h2><p class="lead">Задайте пароль кабинета для этого браузера: если за компьютером окажется студент, решения и флаги он не увидит. На настоящем стенде пароль задаётся командой <code>sudo smartbox-secrets teacher</code>.</p>' +
         '<form id="tSet"><input type="password" id="tP1" placeholder="новый пароль (от 6 символов)" autocomplete="new-password"><div style="height:6px"></div><input type="password" id="tP2" placeholder="повторите" autocomplete="new-password"><div class="row"><button class="primary">Сохранить</button></div></form>';
       $('#tSet').onsubmit = e => { e.preventDefault(); const a = $('#tP1').value, b = $('#tP2').value; if (a.length < 6) return toast('Пароль от 6 символов.', 'err'); if (a !== b) return toast('Пароли не совпадают.', 'err'); Tc.setPassword(a); teacherIn = true; renderTeacher(); };
       return;
@@ -620,7 +644,12 @@
       return;
     }
     const ls = Tc.labState(), rows = Tc.scoreboard(), keys = Object.keys(X.FLAG_KEYS), flags = Tc.flags();
+    const li = LIC.info();
     box.innerHTML = '<div class="paneHead"><h2>Кабинет преподавателя</h2><button id="tOut">Выйти</button></div>' +
+      '<div class="card licCard"><b>🔑 Лицензия: ' + esc(li.org) + '</b><span>действует до ' + esc(LIC.ruDate(li.until)) + (li.trial ? ' · пробная' : '') + '</span>' +
+      '<div class="muted" style="font-size:12.5px;margin:6px 0">Ссылка для студентов: откроет им полную версию. Отправьте её в чат группы.</div>' +
+      '<div class="row wrap"><button class="on" id="tLink">🔗 Скопировать ссылку для студентов</button><button id="tManual">🖨 Методичка преподавателя</button></div></div>' +
+      '<h3>📥 Работы студентов</h3><div id="tResults"></div>' +
       '<h3>Режимы лабораторных (smartbox-lab)</h3><div class="labstate">' +
       '<b>1</b><span class="st">шлагбаум: ' + esc(ls[1]) + '</span><span><button data-s="1:static">static</button> <button data-s="1:rolling">rolling</button></span>' +
       '<b>2</b><span class="st">дверь 2: ' + esc(ls[2]) + '</span><span><button data-s="2:uid">uid</button> <button data-s="2:sector">sector</button></span>' +
@@ -628,12 +657,15 @@
       '<b>4</b><span class="st">' + esc(ls[4]) + '</span><span><button data-s="4:weak">weak</button> <button data-s="4:fixed">fixed</button></span></div>' +
       '<div class="card"><b>Пароль панели по умолчанию (лаба 4):</b> <code>' + esc(S().panelDefaultPw) + '</code><br><span class="muted">Он же на наклейке корпуса Pi в 3D.</span></div>' +
       '<h3>Карта директора (дверь 2)</h3><form id="tDir" class="row"><input id="tDirUid" value="' + esc((S().cards.find(c => c.owner === 'director') || {}).uid || '') + '" spellcheck="false"><button>Сохранить UID</button></form>' +
-      '<h3>Результаты</h3><div class="tablewrap"><table class="tbl scoreboard"><thead><tr><th>Студент</th>' + keys.map(k => '<th class="r">' + esc(X.FLAG_TITLES[k]) + '</th>').join('') + '<th>Всего</th><th>Ошибок</th></tr></thead><tbody>' +
+      '<h3>Флаги, сданные на этом компьютере</h3><div class="tablewrap"><table class="tbl scoreboard"><thead><tr><th>Студент</th>' + keys.map(k => '<th class="r">' + esc(X.FLAG_TITLES[k]) + '</th>').join('') + '<th>Всего</th><th>Ошибок</th></tr></thead><tbody>' +
       rows.map(r => '<tr><td>' + esc(r.user) + '</td>' + keys.map(k => r.solved[k] ? '<td class="y" title="' + esc(r.solved[k]) + '">✓</td>' : '<td class="n">·</td>').join('') + '<td><b>' + r.total + '</b></td><td>' + r.wrong + '</td></tr>').join('') + '</tbody></table></div>' +
       '<h3>Флаги этого стенда</h3><div class="tablewrap"><table class="tbl"><tbody>' + keys.map(k => '<tr><td>' + esc(X.FLAG_TITLES[k]) + '</td><td class="v">' + esc(flags[k]) + '</td></tr>').join('') + '</tbody></table></div>' +
       '<h3>Решения</h3>' + C.LABS.map(L => '<details class="explain"><summary>' + (L.bonus ? 'Бонус' : 'Лаба ' + L.n) + '. ' + esc(L.short) + '</summary><div style="white-space:pre-wrap;font-size:13px">' + esc(L.teacher) + '</div></details>').join('') +
       '<h3>Сброс стенда</h3><p class="muted">Все лабы возвращаются в слабое учебное состояние, флаги генерируются заново, журнал и результаты очищаются.</p><button id="tReset">Сбросить стенд</button>';
     $('#tOut').onclick = () => { teacherIn = false; renderTeacher(); };
+    $('#tLink').onclick = () => copy(LIC.link());
+    $('#tManual').onclick = () => PROD() && PROD().printManual(true);
+    if (PROD()) PROD().renderResults($('#tResults'));
     $$('#teacher [data-s]').forEach(b => b.onclick = () => { const [n, v] = b.dataset.s.split(':'); Tc.set(+n, v); toast('Лаба ' + n + ': ' + v, 'ok'); renderTeacher(); });
     $('#tDir').onsubmit = e => { e.preventDefault(); if (Tc.director($('#tDirUid').value)) toast('UID карты директора сохранён.', 'ok'); else toast('UID: 8–20 hex.', 'err'); renderTeacher(); };
     $('#tReset').onclick = () => {
@@ -684,7 +716,9 @@
   setTab(ui.tab || 'stand', true);
   if (isMobile()) setDock(false);
   window.addEventListener('resize', () => { if (V.ready) V.resize(); });
-  window.SBXUI = { toast, setTab, setDock, act, openPop, closePop, copy, esc, isMobile, openWallet, welcome, runInTerminal };
+  window.SBXUI = { toast, setTab, setDock, act, openPop, closePop, copy, esc, isMobile, openWallet, welcome, runInTerminal,
+    modal, closeModal, renderLabs, renderTeacher, setUser, ui, saveUi };
+  LIC.onChange(() => { renderLabs(); if (ui.tab === 'teacher') renderTeacher(); });
   window.SBXUI.firstVisit = !ui.welcomed;          // pitch.js opens the investor presentation on the first visit
   if (!ui.welcomed) { ui.welcomed = true; saveUi(); }
 })();

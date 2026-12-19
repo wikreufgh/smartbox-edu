@@ -3,16 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>SmartBox EDU · виртуальный стенд СКУД</title>
-<meta name="description" content="Учебный стенд контроля доступа SmartBox EDU в браузере: 3D-модель, карты RFID/NFC, пульт 433 МГц, ИК, терминал, веб-панель и 4 лабораторные по безопасности.">
-<link rel="stylesheet" href="css/app.css?v=23">
+<title>SmartBox EDU · виртуальная лаборатория по безопасности систем доступа</title>
+<meta name="description" content="Учебный стенд и виртуальная лаборатория по кибербезопасности систем доступа: 3D-модель, карты RFID/NFC, пульт 433 МГц, ИК, терминал Linux, веб-панель, 4 лабораторные с автопроверкой и кабинет преподавателя.">
+<meta name="theme-color" content="#0e141d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="img/favicon-64.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="SmartBox EDU · виртуальная лаборатория по безопасности систем доступа">
+<meta property="og:description" content="Взломай пропуск, шлагбаум и сервер, потом закрой дыры. 3D-стенд в браузере, без установки.">
+<meta property="og:image" content="https://wikreufgh.github.io/smartbox-edu/img/og.png">
+<meta property="og:url" content="https://wikreufgh.github.io/smartbox-edu/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="css/app.css?v=24">
 </head>
 <body>
 <canvas id="c" aria-label="3D-модель стенда SmartBox EDU"></canvas>
-<div id="no3d" hidden>3D-модель не загрузилась (нужен интернет для библиотеки three.js или браузер с WebGL). Всё остальное работает: вкладки справа.</div>
+<div id="no3d" hidden>3D-модель не загрузилась: браузеру нужна поддержка WebGL (включите аппаратное ускорение или откройте сайт в свежем Chrome, Edge, Firefox). Всё остальное работает: вкладки справа.</div>
 
 <header class="top">
-  <div class="brand"><span class="logo">SB</span><div><b>SmartBox EDU</b><small>виртуальный стенд СКУД</small></div></div>
+  <div class="brand"><span class="logo">SB</span><div><b>SmartBox EDU</b><small>виртуальная лаборатория</small></div></div>
   <nav class="tabs" role="tablist" aria-label="Разделы">
     <button role="tab" data-tab="stand" class="on">Стенд</button>
     <button role="tab" data-tab="labs">Лабораторные</button>
@@ -114,15 +124,19 @@
 <div id="modal" class="modal" hidden><div class="modalBox" id="modalBox" role="dialog" aria-modal="true"></div></div>
 <div id="toasts" class="toasts" aria-live="polite"></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/config.js?v=24"></script>
+<script src="js/license-key.js?v=24"></script>
+<script src="js/license.js?v=24"></script>
+<script src="js/vendor/three.min.js?v=24"></script>
 <script>window.THREE || document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
-<script src="js/model.js?v=23"></script>
-<script src="js/content.js?v=23"></script>
-<script src="js/sim.js?v=23"></script>
-<script src="js/shell.js?v=23"></script>
-<script src="js/scene.js?v=23"></script>
-<script src="js/ui.js?v=23"></script>
-<script src="js/hands.js?v=23"></script>
-<script src="js/pitch.js?v=23"></script>
+<script src="js/model.js?v=24"></script>
+<script src="js/content.js?v=24"></script>
+<script src="js/sim.js?v=24"></script>
+<script src="js/shell.js?v=24"></script>
+<script src="js/scene.js?v=24"></script>
+<script src="js/ui.js?v=24"></script>
+<script src="js/hands.js?v=24"></script>
+<script src="js/pitch.js?v=24"></script>
+<script src="js/product.js?v=24"></script>
 </body>
 </html>
