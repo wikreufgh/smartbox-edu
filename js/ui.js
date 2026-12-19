@@ -134,6 +134,66 @@
   if (!ok3d) { $('#no3d').hidden = false; $('#hot').classList.add('off'); }
   else V.setSticker(S().panelDefaultPw);
 
+  // camera pad: rotate / move / zoom without knowing the mouse tricks
+  const camPad = document.createElement('div');
+  camPad.className = 'camPad'; camPad.id = 'camPad';
+  camPad.innerHTML = '<div class="camHint" id="camHint"></div><div class="camBtns">' +
+    '<button data-cam="hand" title="Рука: левая кнопка мыши (или палец) двигает модель, а не крутит">✋</button>' +
+    '<button data-cam="up" title="Подвинуть вверх (↑ или W)">▲</button>' +
+    '<button data-cam="in" title="Ближе (+ или колесо)">+</button>' +
+    '<button data-cam="left" title="Подвинуть влево (← или A)">◀</button>' +
+    '<button data-cam="home" title="Показать стенд целиком">⌂</button>' +
+    '<button data-cam="right" title="Подвинуть вправо (→ или D)">▶</button>' +
+    '<button data-cam="spinL" title="Повернуть">⟲</button>' +
+    '<button data-cam="down" title="Подвинуть вниз (↓ или S)">▼</button>' +
+    '<button data-cam="out" title="Дальше (− или колесо)">−</button></div>';
+  document.body.appendChild(camPad);
+  if (!ok3d) camPad.hidden = true;
+  function camHintText() {
+    const touch = window.matchMedia('(pointer: coarse)').matches;
+    $('#camHint').innerHTML = V.ready && V.panMode()
+      ? '<b>✋ Рука включена:</b> тяните модель, чтобы подвинуть. Нажмите ✋ ещё раз, чтобы снова крутить.'
+      : (touch ? '<b>1 палец</b> крутить · <b>2 пальца</b> двигать и приближать' : '<b>Левая кнопка</b> крутить · <b>правая</b> или ✋ двигать · <b>колесо</b> ближе/дальше');
+  }
+  camHintText();
+  const CAM_STEP = 9;
+  const camDo = {
+    up: () => V.panBy(0, -CAM_STEP), down: () => V.panBy(0, CAM_STEP), left: () => V.panBy(-CAM_STEP, 0), right: () => V.panBy(CAM_STEP, 0),
+    in: () => V.zoomBy(0.97), out: () => V.zoomBy(1 / 0.97), spinL: () => V.rotateBy(0.035),
+  };
+  let camRep = 0;
+  const camStop = () => { clearInterval(camRep); camRep = 0; };
+  camPad.querySelectorAll('[data-cam]').forEach(b => {
+    const k = b.dataset.cam;
+    if (k === 'hand') { b.onclick = () => { V.setPanMode(!V.panMode()); b.classList.toggle('on', V.panMode()); camHintText(); }; return; }
+    if (k === 'home') { b.onclick = () => V.view('iso'); return; }
+    b.addEventListener('pointerdown', e => { e.preventDefault(); if (!V.ready) return; camStop(); camDo[k](); camRep = setInterval(camDo[k], 30); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, camStop));
+  });
+  window.addEventListener('blur', camStop);
+  function placeCamPad() {
+    const r = $('#c').getBoundingClientRect(), t = $('#table');
+    const tr = t ? t.getBoundingClientRect() : null;       // fixed elements have no offsetParent: use the box (0 when hidden)
+    const bottom = tr && tr.height ? Math.min(r.bottom, tr.top) - 10 : r.bottom - 12;
+    $('#camHint').style.display = r.width < 760 ? 'none' : '';      // a narrow view: buttons only
+    camPad.style.left = Math.max(r.left + 8, r.right - camPad.offsetWidth - 12) + 'px';
+    camPad.style.top = Math.max(r.top + 8, bottom - camPad.offsetHeight) + 'px';
+  }
+  window.addEventListener('resize', () => setTimeout(placeCamPad, 60));
+  setInterval(placeCamPad, 400);
+  // keyboard: arrows / WASD move, + and - zoom (not while typing, not during the presentation)
+  document.addEventListener('keydown', e => {
+    if (!V.ready || e.ctrlKey || e.metaKey || e.altKey) return;
+    const a = document.activeElement || {};
+    if (/INPUT|TEXTAREA|SELECT/.test(a.tagName || '') || a.isContentEditable) return;
+    if (document.body.classList.contains('presenting') || !$('#modal').hidden) return;
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    const map = { ArrowUp: 'up', w: 'up', 'ц': 'up', ArrowDown: 'down', s: 'down', 'ы': 'down', ArrowLeft: 'left', a: 'left', 'ф': 'left', ArrowRight: 'right', d: 'right', 'в': 'right', '+': 'in', '=': 'in', '-': 'out', '_': 'out' };
+    const m = map[k]; if (!m) return;
+    e.preventDefault();
+    for (let i = 0; i < 3; i++) camDo[m]();
+  });
+
   function partInfo(name) {
     if (!name) return null;
     let i = C.PARTS[name];
@@ -306,6 +366,7 @@
     busy = true; $('#termForm').hidden = true;
     await shell.exec(line);
     busy = false; showPrompt(); tin.focus();
+    X.emit('termcmd', line.trim());
     $('#term').scrollTop = $('#term').scrollHeight;
   };
   tin.addEventListener('keydown', e => {
@@ -376,7 +437,7 @@
       '<div><b>✅ Автопроверка</b><span>За атаку и за исправление стенд выдаёт флаг. Преподаватель видит результаты всей группы.</span></div>' +
       '<div><b>🌐 Этот сайт</b><span>Точная копия стенда в браузере: можно учиться без железа, дома или на паре.</span></div>' +
       '</div>' +
-      '<div class="pitchTour"><b>Знакомство за 3 минуты:</b> 💳 карты → 📺 ИК → 📡 радио → 🖥 взлом сервера → 🛡 защита. В каждом направлении одно простое задание: всё делается мышкой.</div></div>' +
+      '<div class="pitchTour"><b>Знакомство за 3 минуты:</b> 🧭 как устроен стенд → 💳 карты → 📺 ИК → 📡 радио → 🖥 взлом сервера и терминал → 🛡 защита и автопроверка. Всё делается мышкой.</div></div>' +
       '<label class="lbl" for="wName">Ваше имя для журнала стенда (латиницей)</label><input id="wName" value="' + esc(S().user) + '" maxlength="24" spellcheck="false">' +
       '<div class="actions"><button id="wLook">Пропустить</button><button id="wLab">Сразу к лабораторным</button><button id="wCoach" class="primary">▶ Начать знакомство · 3 мин</button></div>');
     const go = tab => {
@@ -623,7 +684,7 @@
   setTab(ui.tab || 'stand', true);
   if (isMobile()) setDock(false);
   window.addEventListener('resize', () => { if (V.ready) V.resize(); });
-  window.SBXUI = { toast, setTab, setDock, act, openPop, closePop, copy, esc, isMobile, openWallet, welcome };
+  window.SBXUI = { toast, setTab, setDock, act, openPop, closePop, copy, esc, isMobile, openWallet, welcome, runInTerminal };
   window.SBXUI.firstVisit = !ui.welcomed;          // pitch.js opens the investor presentation on the first visit
   if (!ui.welcomed) { ui.welcomed = true; saveUi(); }
 })();

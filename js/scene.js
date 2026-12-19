@@ -12,11 +12,11 @@
   const items = [], byName = {};
   const wireGroup = new T.Group();
   const fx = [];                 // running effects: {update(dt) -> bool alive}
-  const st = { explode: 0, wires: true, ghost: true, wire: false, spin: false,
+  const st = { explode: 0, wires: true, ghost: true, wire: false, spin: false, panMode: false,
     gate: { t: 0, goal: 0 }, door1: { t: 0, goal: 0 }, door2: { t: 0, goal: 0 } };
   const target = new T.Vector3(176, 92, 18);
   let theta = -2.05, phi = 0.95, dist = 560;
-  let camAnim = null, userZoomed = false;
+  let camAnim = null, userZoomed = false, reserveR = 0, reserveL = 0, reserveT = 0, viewH = 0;
   let onPick = () => { }, onFrame = () => { }, onHover = () => { };
   const HOT = {
     remote433: [69, 118, 34], rc522: [186, 84, 74], pn532: [317, 84, 52], ir: [227, 92, 27], oled: [227, 92, 63],
@@ -127,32 +127,55 @@
     const led = new T.Mesh(new T.SphereGeometry(1.4, 12, 8), new T.MeshStandardMaterial({ color: 0x553300, emissive: 0x000000 }));
     led.position.set(170, 112, 27.5); root.add(led); API.led = led;
 
-    // input
+    // input: left drag rotates (or moves in "hand" mode), right/middle drag or Shift/Ctrl+drag moves,
+    // wheel zooms to the point under the cursor, one finger rotates, two fingers move and pinch-zoom
     cv.addEventListener('contextmenu', e => e.preventDefault());
-    let drag = null, moved = 0, pinch = 0; const pts = new Map();
+    let drag = null, moved = 0, two = null; const pts = new Map();
+    const twoOf = () => { const a = [...pts.values()]; return { d: Math.max(1, Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y)), x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2 }; };
     cv.addEventListener('pointerdown', e => {
-      cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0;
-      drag = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey };
-      if (pts.size === 2) { const a = [...pts.values()]; pinch = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); }
+      if (e.button === 1) e.preventDefault();          // no auto-scroll on the middle button
+      try { cv.setPointerCapture(e.pointerId); } catch (er) { }
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       camAnim = null;
+      if (pts.size === 1) {
+        moved = 0;
+        drag = { x: e.clientX, y: e.clientY, btn: e.button, pan: e.button === 2 || e.button === 1 || e.shiftKey || e.ctrlKey || e.altKey || st.panMode };
+        cv.style.cursor = drag.pan ? 'move' : 'grabbing';
+      } else if (pts.size === 2) { two = twoOf(); moved = 99; }
     });
     cv.addEventListener('pointermove', e => {
       const prev = pts.get(e.pointerId);
       if (!prev) { hover(e); return; }
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pts.size === 2) { const a = [...pts.values()]; const d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); dist = Math.min(2600, Math.max(90, dist * pinch / d)); pinch = d; moved = 9; dirty = true; return; }
+      if (pts.size >= 2) {
+        if (!two) two = twoOf();
+        const n = twoOf();
+        zoomAt(two.d / n.d, n.x, n.y);
+        panBy(n.x - two.x, n.y - two.y);
+        two = n; return;
+      }
       if (!drag) return;
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
-      if (drag.pan) { const s = dist * 0.0016; const right = new T.Vector3(-Math.sin(theta), Math.cos(theta), 0); target.addScaledVector(right, -dx * s); target.z += dy * s * 0.8; }
-      else { theta -= dx * 0.006; phi = Math.min(1.52, Math.max(0.02, phi - dy * 0.006)); }
-      dirty = true;
+      if (drag.pan) panBy(dx, dy);
+      else { theta -= dx * 0.006; phi = Math.min(1.52, Math.max(0.02, phi - dy * 0.006)); dirty = true; }
     });
-    cv.addEventListener('pointerup', e => {
-      if (!pts.has(e.pointerId)) return;     // the press started elsewhere (a card dragged from the table)
-      pts.delete(e.pointerId); if (!pts.size) { if (drag && moved < 6) pick(e); drag = null; }
-    });
-    cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); drag = null; });
-    cv.addEventListener('wheel', e => { e.preventDefault(); userZoomed = true; dist = Math.min(2600, Math.max(90, dist * Math.exp(e.deltaY * 0.001))); camAnim = null; dirty = true; }, { passive: false });
+    function release(e, cancel) {
+      if (!pts.has(e.pointerId)) return false;     // the press started elsewhere (a card dragged from the table)
+      pts.delete(e.pointerId); two = null;
+      if (pts.size === 1) {                          // one finger left after a pinch: keep going from where it is, no jump
+        const p = [...pts.values()][0]; drag = { x: p.x, y: p.y, btn: 0, pan: st.panMode }; moved = 99;
+      }
+      if (!pts.size) { const d = drag; drag = null; cv.style.cursor = st.panMode ? 'move' : 'grab'; return !cancel && d && d.btn === 0 && moved < 6; }
+      return false;
+    }
+    cv.addEventListener('pointerup', e => { if (release(e, false)) pick(e); });
+    cv.addEventListener('pointercancel', e => { release(e, true); });
+    cv.addEventListener('lostpointercapture', e => { if (pts.has(e.pointerId)) release(e, true); });
+    cv.addEventListener('wheel', e => {
+      e.preventDefault(); camAnim = null;
+      const dy = e.deltaMode === 1 ? e.deltaY * 33 : (e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY);
+      zoomAt(Math.exp(Math.max(-300, Math.min(300, dy)) * 0.0012), e.clientX, e.clientY);
+    }, { passive: false });
     window.addEventListener('resize', () => { resize(); });
     resize(); apply();
     dist = fit(440);
@@ -234,14 +257,25 @@
   function resize() {
     const w = cv.clientWidth || window.innerWidth, h = cv.clientHeight || window.innerHeight;
     renderer.setSize(w, h, false);
-    camera.aspect = w / h;
+    // panels over the canvas (the tour box on the right, a remote in hand on the left): frame the stand in the free part
+    let L = reserveL, R = reserveR, Tp = reserveT;
+    if (w - L - R < 300) R = 0;
+    if (w - L - R < 300) L = 0;
+    if (h - Tp < 200) Tp = 0;
+    const fw = w - L - R, fh = h - Tp;
+    camera.aspect = fw / fh; viewH = fh;
     if (!userZoomed && !camAnim && API.ready) dist = fit(440);
-    const offY = Math.round(h * 0.09);      // lift the stand a little: the table with objects covers the bottom
-    camera.setViewOffset(w, h, 0, offY, w, h);
+    const offY = Math.round(fh * 0.09);     // lift the stand a little: the table with objects covers the bottom
+    camera.setViewOffset(fw, fh, -L, offY - Tp, w, h);
     camera.updateProjectionMatrix();
     dirty = true;
   }
   API.resize = resize;
+  API.reserve = (left, right, top) => {
+    const l = Math.max(0, Math.round(left || 0)), r = Math.max(0, Math.round(right || 0)), t = Math.max(0, Math.round(top || 0));
+    if (l === reserveL && r === reserveR && t === reserveT) return;
+    reserveL = l; reserveR = r; reserveT = t; if (camera) resize();
+  };
 
   // ------------------------------------------------------------------ picking
   const ray = new T.Raycaster(), mp = new T.Vector2();
@@ -258,7 +292,7 @@
     const o = hitAt(e);
     if (o === hovered) return;
     hovered = o;
-    cv.style.cursor = o ? 'pointer' : 'grab';
+    cv.style.cursor = o ? 'pointer' : (st.panMode ? 'move' : 'grab');
     onHover(o ? o.name : null, e);
   }
   let selected = null;
@@ -291,8 +325,53 @@
     return Math.max(base, (camera.aspect < 0.8 ? 400 : 470) / (2 * Math.tan(hf / 2)), 300 / (2 * Math.tan(vf / 2)));
   }
   API.fit = fit;
+
+  // move the stand in the screen plane by (dx, dy) pixels: what is under the cursor stays under the cursor
+  const vR = new T.Vector3(), vU = new T.Vector3(), vN = new T.Vector3(), vP = new T.Vector3(), plane = new T.Plane();
+  function clampTarget() {
+    target.x = Math.min(560, Math.max(-210, target.x));
+    target.y = Math.min(340, Math.max(-160, target.y));
+    target.z = Math.min(220, Math.max(-40, target.z));
+  }
+  function syncCamera() {         // camera pose from target/dist/theta/phi right now, not at the next frame
+    const sp = Math.sin(phi), cp = Math.cos(phi);
+    camera.position.set(target.x + dist * sp * Math.cos(theta), target.y + dist * sp * Math.sin(theta), target.z + dist * cp);
+    camera.lookAt(target); camera.updateMatrixWorld();
+  }
+  function panBy(dx, dy) {
+    if (!camera || (!dx && !dy)) return;
+    syncCamera();
+    const h = viewH || cv.clientHeight || window.innerHeight;     // the field of view spans the framed height
+    const wpp = 2 * dist * Math.tan(T.MathUtils.degToRad(camera.fov) / 2) / h;
+    const e = camera.matrixWorld.elements;
+    vR.set(e[0], e[1], e[2]); vU.set(e[4], e[5], e[6]);
+    target.addScaledVector(vR, -dx * wpp).addScaledVector(vU, dy * wpp);
+    clampTarget(); camAnim = null; userZoomed = true; dirty = true;
+  }
+  function zoomAt(f, cx, cy) {     // f < 1: closer. Zooms toward the point under (cx, cy) if given
+    if (!camera || !isFinite(f) || f <= 0) return;
+    const nd = Math.min(2600, Math.max(90, dist * f));
+    if (nd === dist) return;
+    if (cx !== undefined) {
+      syncCamera();
+      const r = cv.getBoundingClientRect();
+      mp.set((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(mp, camera);
+      camera.getWorldDirection(vN);
+      plane.setFromNormalAndCoplanarPoint(vN, target);
+      if (ray.ray.intersectPlane(plane, vP)) target.addScaledVector(vP.sub(target), 1 - nd / dist);
+      clampTarget();
+    }
+    dist = nd; camAnim = null; userZoomed = true; dirty = true;
+  }
+  API.panBy = panBy;
+  API.rotateBy = a => { theta += a; camAnim = null; dirty = true; };
+  API.zoomBy = f => { const r = cv.getBoundingClientRect(); zoomAt(f, r.left + r.width / 2, r.top + r.height / 2); };
+  API.setPanMode = v => { st.panMode = !!v; cv.style.cursor = v ? 'move' : 'grab'; };
+  API.panMode = () => st.panMode;
   function flyTo(t1, d1, th1, ph1) { camAnim = { k: 0, t0: target.clone(), t1: new T.Vector3(...t1), d0: dist, d1, th0: theta, th1: th1 === undefined ? theta : th1, ph0: phi, ph1: ph1 === undefined ? phi : ph1 }; dirty = true; }
   API.view = function (n) {
+    if (n === 'iso') userZoomed = false;
     if (n === 'iso') flyTo([176, 92, 18], fit(440), -2.05, 0.95);
     if (n === 'top') flyTo([176, 88, 10], fit(600), -Math.PI / 2, 0.03);
     if (n === 'front') flyTo([176, 90, 30], fit(520), -Math.PI / 2, 1.32);

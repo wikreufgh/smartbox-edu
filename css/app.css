@@ -342,7 +342,7 @@ body.dockClosed .coach{right:14px;width:min(380px,calc(100% - 28px))}
 .finalMore{background:#13233d;border:1px solid #2b4a78;border-radius:9px;padding:9px 11px;font-size:13px;color:#d4e3f7;margin:8px 0}
 @media (max-width:700px){.pitchGrid{grid-template-columns:1fr}.pitch h2{font-size:19px}}
 body .coach.final,body.dockClosed .coach.final{top:50%;left:50%;right:auto;transform:translate(-50%,-50%);width:min(680px,calc(100% - 24px));box-shadow:0 0 0 100vmax #0008,0 30px 80px #000c}
-@media (min-width:700px){.coach.final .finalGrid{grid-template-columns:1fr 1fr}.coach.final .finalGrid>div:last-child{grid-column:span 2}}
+@media (min-width:700px){.coach.final .finalGrid{grid-template-columns:1fr 1fr}}
 
 /* ================= investor presentation ================= */
 :root{--deckW:min(560px,46vw)}
@@ -385,4 +385,40 @@ body.presenting .table,body.presenting .hud,body.presenting .hotlayer,body.prese
   .pSlide{padding:20px 18px 10px}.pSlide h1{font-size:30px}.pSlide h2{font-size:20px}
   .pFacts,.pLabs,.pTwo{grid-template-columns:1fr}
   .pNav{padding:10px 18px 12px}
+}
+
+/* ---------------------------------------------------------------- camera pad: rotate / move / zoom */
+.camPad{position:fixed;z-index:11;display:flex;align-items:flex-end;gap:8px;pointer-events:none}
+.camHint{pointer-events:none;max-width:250px;font-size:11.5px;line-height:1.35;color:#c7d1de;background:#0f1622d9;border:1px solid #2f3b4c;border-radius:10px;padding:6px 9px}
+.camHint b{color:#fff;font-weight:600}
+.camBtns{pointer-events:auto;display:grid;grid-template-columns:repeat(3,32px);grid-auto-rows:32px;gap:4px;background:#0f1622d9;border:1px solid #2f3b4c;border-radius:12px;padding:5px;box-shadow:0 8px 24px #0008}
+.camBtns button{padding:0;font-size:14px;line-height:1;border-radius:8px;touch-action:none;user-select:none;-webkit-user-select:none}
+.camBtns button.on{background:var(--accent2);border-color:var(--accent);color:#fff}
+.coachFlow{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:6px 0 8px;font-size:12px}
+.coachFlow span{background:#1d2a40;border:1px solid #34486a;border-radius:7px;padding:3px 7px}
+.coachFlow i{font-style:normal;color:#6fa8ff}
+.coachFlow span.pi{border-color:#2f9e6a;background:#173326}
+@media (max-width:900px){
+  .camHint{display:none}
+  .camBtns{grid-template-columns:repeat(3,30px);grid-auto-rows:30px}
+  body.presenting .camPad{display:none}
+}
+/* smaller laptops: narrower remote panel and tour box, so the stand fits between them */
+@media (min-width:901px) and (max-width:1300px){
+  .hand,body.dockClosed .hand{width:270px}
+  .handHead .muted{display:none}
+  .coach,body.dockClosed .coach{width:320px}
+  .coach p,.coachWhy{font-size:13px}
+}
+.hand{overflow-x:hidden}
+.hand .row input{min-width:0;flex:1}
+.hand .row button{flex:none}
+.coachOk{background:#13261c;border:1px solid #2f6d50;color:#bfeccf;border-radius:9px;padding:7px 10px;font-size:13px;margin:0 0 8px}
+@media (max-width:900px){
+  .coach .chapters{display:none}
+  .coach{padding:9px 11px}
+  .coach p{font-size:13px;margin:4px 0 6px}
+  .coachWhy{font-size:12px}
+  .coachTitle{font-size:15px}
+  .coachFlow{font-size:11px}
 }

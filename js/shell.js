@@ -86,6 +86,7 @@ STUDENT_COUNT=12
       '/home': { type: 'dir', owner: 'root', group: 'root', mode: 0o755 },
       '/home/pi': { type: 'dir', owner: 'pi', group: 'pi', mode: 0o700 },
       '/etc': { type: 'dir', owner: 'root', group: 'root', mode: 0o755 },
+      '/etc/hostname': { type: 'file', owner: 'root', group: 'root', mode: 0o644, text: 'smartbox\n' },
       '/etc/udev': { type: 'dir', owner: 'root', group: 'root', mode: 0o755 },
       '/etc/udev/rules.d': { type: 'dir', owner: 'root', group: 'root', mode: 0o755 },
       '/etc/udev/rules.d/99-smartbox.rules': { type: 'file', owner: 'root', group: 'root', mode: 0o644, text: s.udevRule },
@@ -123,7 +124,7 @@ STUDENT_COUNT=12
   function children(path) {
     const s = S(), h = home();
     if (path === h) return ['README.txt'].concat(Object.keys(s.home)).sort();
-    const all = ['/home/pi', h, '/etc/udev', '/etc/udev/rules.d', '/etc/udev/rules.d/99-smartbox.rules', '/etc/smartbox', '/etc/smartbox/smartbox.conf',
+    const all = ['/home/pi', h, '/etc/hostname', '/etc/udev', '/etc/udev/rules.d', '/etc/udev/rules.d/99-smartbox.rules', '/etc/smartbox', '/etc/smartbox/smartbox.conf',
       '/etc/smartbox/panel-auth.json', '/etc/smartbox/lab4-default.hash', '/etc/smartbox/teacher.hash', '/etc/smartbox/secrets.env',
       '/var/lib', '/var/lib/smartbox', '/var/lib/smartbox/access.db', '/var/lib/smartbox/access.db-wal', '/var/lib/smartbox/access.db-shm',
       '/var/lib/smartbox/flags.json', '/var/lib/smartbox/score.db', '/opt/smartbox', '/opt/smartbox/app', '/opt/smartbox/app/rf433.py',

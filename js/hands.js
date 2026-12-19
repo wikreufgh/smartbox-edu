@@ -150,12 +150,31 @@
   function useTool(id) {
     if (id === 'owner') return ownerPress();
     if (held === id) return drop();
-    held = id; hand.hidden = false;
+    held = id; hand.hidden = false; updateReserve();
     document.querySelectorAll('.ttool').forEach(b => b.classList.toggle('on', b.dataset.id === held));
     if (id === 'irremote') drawIr(); else drawCopier();
     if (V.ready) V.focusHot(id === 'irremote' ? 'ir' : 'remote433');
   }
-  function drop() { held = null; hand.hidden = true; document.querySelectorAll('.ttool').forEach(b => b.classList.remove('on')); }
+  function drop() { held = null; hand.hidden = true; document.querySelectorAll('.ttool').forEach(b => b.classList.remove('on')); updateReserve(); }
+  // keep the stand out from under the panels: a remote in hand on the left, the tour box on the right
+  function updateReserve() {
+    if (!V.ready) return;
+    const cr = $('#c').getBoundingClientRect();
+    if (U.isMobile()) {             // phone: the tour box sits on top, frame the stand below it
+      const on = coach.on && !coachBox.hidden && !coachBox.classList.contains('final');
+      V.reserve(0, 0, on ? Math.max(0, coachBox.getBoundingClientRect().bottom - cr.top + 6) : 0);
+      return;
+    }
+    const left = !hand.hidden ? Math.max(0, hand.getBoundingClientRect().right - cr.left + 10) : 0;
+    let right = 0, top = 0;
+    if (coach.on && !coachBox.hidden && !coachBox.classList.contains('final')) {
+      const b = coachBox.getBoundingClientRect();
+      right = Math.max(0, cr.right - b.left + 10);
+      if (cr.width - left - right < 300) { right = 0; top = Math.max(0, b.bottom - cr.top + 10); }   // narrow screen: below the box
+    }
+    V.reserve(left, right, top);
+  }
+  setInterval(updateReserve, 300);
   function drawIr() {
     hand.innerHTML = '<div class="handHead"><b>📺 ИК-пульт в руке</b><span class="muted">Направлен на ИК-приёмник стенда</span><button class="x" id="hx">×</button></div>' +
       '<div class="remote"><span class="led" id="irLed"></span><div class="rkeys">' + C.IR_KEYS.map(k => '<button data-c="' + k[1] + '">' + esc(k[0]) + '</button>').join('') + '</div><div class="brand2">Car MP3</div></div>' +
@@ -282,17 +301,27 @@
   // ------------------------------------------------------------------ the 3-minute tour: 5 directions, one easy task each
   const coachBox = document.createElement('div'); coachBox.className = 'coach'; coachBox.hidden = true; document.body.appendChild(coachBox);
   const rfOk = (who, ok) => e => e.source === 'RF433' && (ok ? e.decision === 'GRANT' : e.decision === 'DENY') && lastRfFrom === who;
+  const termRan = re => e => !!e.termcmd && re.test(e.termcmd);
   const STEPS = [
-    { ch: '💳 Карты', why: 'Так работают пропуска в офисах, общежитиях и на проходных.', item: 'student', hot: 'rc522',
+    { ch: '🧭 Устройство', info: true, cam: () => V.view('iso'),
+      why: 'Шлагбаум с парковкой, здание с двумя дверями на электрозамках, считыватели пропусков, ИК-приёмник, радиоприёмник 433 МГц и экран. Как настоящая проходная, только на столе.',
+      title: 'Это охраняемый объект в миниатюре',
+      text: 'Осмотритесь. <b>Левая кнопка мыши</b> крутит модель, <b>правая</b> или кнопка <b>✋</b> в углу двигает, <b>колесо</b> приближает. Кнопка <b>⌂</b> вернёт весь стенд в кадр. На телефоне: один палец крутит, два двигают.' },
+    { ch: '🧭 Устройство', info: true, cam: () => V.view('top'), hot: ['uno', 'terminal'],
+      why: 'Внутри две платы: Arduino Uno это руки стенда, Raspberry Pi это его мозг и сервер.',
+      title: 'Как стенд решает, кого пустить',
+      flow: '<span>💳 карта</span><i>→</i><span>считыватель</span><i>→</i><span>⚙ Arduino Uno</span><i>→ USB →</i><span class="pi">🧠 Raspberry Pi: есть в базе?</span><i>→</i><span>🔓 дверь, экран, журнал</span>',
+      text: 'Arduino читает карты, ИК и радио, двигает замки и пишет на экран, но сама ничего не решает. Решает Raspberry Pi: там база пропусков и пультов, журнал, веб-панель и своя Wi-Fi сеть. К ней студенты подключаются ноутбуками.' },
+    { ch: '💳 Карты', why: 'Так работают пропуска в офисах, общежитиях и на проходных.', item: 'student', hot: 'rc522', cam: () => V.view('iso'),
       title: 'Пропустите своего', text: 'Зажмите <b>«Карту student-1»</b> на столе и перетащите её на считыватель двери 1 (RC522). Отпустите, когда он подсветится.',
       done: e => e.source === 'RFID' && e.decision === 'GRANT' },
-    { ch: '💳 Карты', why: 'Система пускает только тех, кто есть в базе.', item: 'unknown', hot: 'rc522',
+    { ch: '💳 Карты', why: 'Система пускает только тех, кто есть в базе. Каждая попытка, удачная или нет, попадает на экран стенда и в журнал внизу.', item: 'unknown', hot: 'rc522',
       title: 'Не пустите чужого', text: 'Теперь приложите <b>«Чужую карту»</b>. Дверь не откроется. Прочитайте, что объяснил стенд.',
       done: e => (e.source === 'RFID' || e.source === 'NFC') && e.decision === 'DENY' },
     { ch: '📺 ИК-пульт', why: 'ИК-пульты управляют воротами, кондиционерами и техникой.', item: 'irremote', hot: 'ir',
       title: 'Найдите нужную кнопку', text: 'Кликните <b>«ИК-пульт»</b> на столе: он окажется в руке. Нажимайте кнопки, пока шлагбаум не откроется.',
       done: e => e.source === 'IR' && e.decision === 'GRANT' },
-    { ch: '📡 Радио 433 МГц', why: 'Так открывают шлагбаумы, ворота и гаражи.', item: 'owner', hot: 'remote433',
+    { ch: '📡 Радио 433 МГц', why: 'Так открывают шлагбаумы, ворота и гаражи.', item: 'owner', hot: 'remote433', cam: () => V.view('iso'),
       title: 'Владелец едет домой', text: 'Нажмите <b>«Владелец машины»</b> на столе: он откроет шлагбаум своим радиопультом.',
       done: rfOk('owner', true) },
     { ch: '📡 Радио 433 МГц', why: 'Дешёвый пульт шлёт один и тот же код. Его можно записать и повторить.', item: 'copier', hot: 'remote433',
@@ -302,49 +331,82 @@
       title: 'Взлом: вход в веб-панель', text: 'Пароль панели напечатан на наклейке корпуса Pi. Посмотрите его и войдите в веб-панель стенда.',
       actions: [['🏷 Посмотреть наклейку', () => U.act('sticker')], ['🌐 Открыть веб-панель', () => U.setTab('panel')]],
       poll: () => X.panel.me().staff && S().panel.default, alt: () => !S().panel.default && 'Преподаватель уже закрыл эту дыру на стенде. Пропустите шаг.' },
-    { ch: '🛡 Защита', why: 'Главное в курсе: найти дыру и закрыть её. Проверка показывает, что защита работает.', item: 'copier', hot: 'remote433',
+    { ch: '🖥 Сервер', why: 'Студент работает с ноутбука через терминал (SSH), как настоящий администратор или взломщик.', item: null, hot: 'terminal',
+      title: 'Всё записано в журнал', text: 'Нажмите кнопку: в терминале выполнится <code>sbx log</code>. Вы увидите всё, что сделали за эти минуты: карты, ИК-пульт, радиокадры и выданный флаг.',
+      actions: [['⌨ Выполнить sbx log', () => U.runInTerminal('sbx log 12')]],
+      done: termRan(/^sbx\s+log\b/), hold: true,
+      okText: '✓ Это журнал стенда: каждое действие со временем и решением GRANT (пустить) или DENY (отказать). Его читает преподаватель, а в лабах по нему ищут следы атаки.' },
+    { ch: '🛡 Защита', why: 'Главное в курсе: найти дыру и закрыть её.', item: 'copier', hot: 'remote433', cam: () => { U.setDock(false); V.view('iso'); },
       title: 'Закройте дыру', text: 'Включите плавающий код кнопкой ниже, возьмите копировщик и снова нажмите <b>▶</b> на записанном кадре. Теперь шлагбаум не откроется.',
       actions: [['🛡 Включить плавающий код', () => { X.core.setMode('gate', 'rolling'); if (held !== 'copier') useTool('copier'); U.toast('Приёмник шлагбаума переведён на плавающий код (rolling).', 'ok'); }]],
       done: e => rfOk('student', false)(e) && X.core.get('gate_mode') === 'rolling' },
+    { ch: '🛡 Защита', why: 'Преподавателю не нужно проверять каждого руками: стенд сам проверяет исправление и выдаёт флаг.', item: null, hot: 'terminal',
+      title: 'Стенд проверяет защиту', text: 'Запустите проверку лабы 1. Если защита включена, стенд напишет <b>PASSED</b> и выдаст флаг за исправление. Флаг сдаётся командой <code>sbx submit</code>, и преподаватель видит его в таблице группы.',
+      actions: [['✅ Выполнить sbx check 1', () => { if (X.core.get('gate_mode') !== 'rolling') X.core.setMode('gate', 'rolling'); U.runInTerminal('sbx check 1'); }]],
+      done: e => termRan(/^sbx\s+check\s+1\b/)(e) && X.core.get('gate_mode') === 'rolling', hold: true,
+      okText: '✓ PASSED: стенд сам проверил защиту и выдал флаг за исправление. За атаку флаг вы получили раньше, на экране стенда.' },
   ];
-  const coach = { on: false, step: 0, t0: 0, done: [] };
-  let pollT = 0;
+  const coach = { on: false, step: 0, t0: 0, done: [], camStep: -1 };
+  let pollT = 0, advT = 0;
   function startCoach() {
-    U.closePop();
-    coach.on = true; coach.step = 0; coach.t0 = Date.now(); coach.done = [];
+    U.closePop(); clearTimeout(advT);
+    coach.on = true; coach.step = 0; coach.t0 = Date.now(); coach.done = []; coach.camStep = -1; coach.advancing = false;
     document.body.classList.add('coachOn');
     clearInterval(pollT);
-    pollT = setInterval(() => { const s = STEPS[coach.step]; if (coach.on && s && s.poll && s.poll()) advance(); }, 400);
+    pollT = setInterval(() => {
+      const s = STEPS[coach.step]; if (coach.on && s && s.poll && s.poll()) advance();
+      const t = document.getElementById('coTime'); if (t && coach.on) t.textContent = clock() + ' / ~3:00';
+    }, 400);
     drawCoach();
   }
-  function stopCoach() { coach.on = false; clearInterval(pollT); coachBox.hidden = true; coachBox.classList.remove('final'); document.body.classList.remove('coachOn'); highlight(-1); }
-  function advance() { coach.done[coach.step] = true; coach.step++; setTimeout(drawCoach, 1100); }
+  function stopCoach() {
+    coach.on = false; coach.advancing = false; clearInterval(pollT); clearTimeout(advT);
+    coachBox.hidden = true; coachBox.classList.remove('final'); document.body.classList.remove('coachOn'); highlight(-1);
+    updateReserve();
+  }
+  function clock() { const sec = Math.round((Date.now() - coach.t0) / 1000); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
+  function advance() {             // a task step is done: show the result bubble for a moment, then the next step
+    if (coach.advancing) return;
+    coach.advancing = true; coach.done[coach.step] = true;
+    clearTimeout(advT);
+    advT = setTimeout(() => { coach.advancing = false; coach.step++; drawCoach(); }, 1100);
+  }
   function highlight(i) {
     document.querySelectorAll('.titem.pulse, .hs.pulse').forEach(el => el.classList.remove('pulse'));
     const s = STEPS[i]; if (!s) return;
     const it = s.item && document.querySelector('.titem[data-id=' + s.item + ']'); if (it) it.classList.add('pulse');
-    const h = document.querySelector('.hs[data-id=' + s.hot + ']'); if (h) h.classList.add('pulse');
+    [].concat(s.hot || []).forEach(id => { const h = document.querySelector('.hs[data-id=' + id + ']'); if (h) h.classList.add('pulse'); });
   }
-  const CHAPTERS = ['💳 Карты', '📺 ИК-пульт', '📡 Радио 433 МГц', '🖥 Сервер', '🛡 Защита'];
+  const CHAPTERS = ['🧭 Устройство', '💳 Карты', '📺 ИК-пульт', '📡 Радио 433 МГц', '🖥 Сервер', '🛡 Защита'];
   function drawCoach() {
     if (!coach.on) return;
     coachBox.hidden = false;
     if (coach.step >= STEPS.length) return drawFinal();
     coachBox.classList.remove('final');
+    updateReserve();
     const s = STEPS[coach.step];
-    const sec = Math.round((Date.now() - coach.t0) / 1000);
+    if (coach.camStep !== coach.step) {
+      coach.camStep = coach.step;
+      if (held && held !== s.item) drop();          // put away a remote this step does not need
+      if (s.cam && V.ready) try { s.cam(); } catch (er) { }
+    }
     const alt = s.alt && s.alt();
-    coachBox.innerHTML = '<div class="coachHead"><b>Знакомство · ' + (coach.step + 1) + ' из ' + STEPS.length + '</b><span class="muted">' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') + ' / ~3:00</span><button class="x" id="coX" title="Закрыть знакомство">×</button></div>' +
+    const held_ok = !!(s.hold && coach.done[coach.step]);
+    coachBox.innerHTML = '<div class="coachHead"><b>Знакомство · ' + (coach.step + 1) + ' из ' + STEPS.length + '</b><span class="muted" id="coTime">' + clock() + ' / ~3:00</span><button class="x" id="coX" title="Закрыть знакомство">×</button></div>' +
       '<div class="chapters">' + CHAPTERS.map(c => { const idx = STEPS.findIndex(x => x.ch === c), last = STEPS.length - 1 - STEPS.slice().reverse().findIndex(x => x.ch === c); return '<span class="' + (coach.step > last ? 'd' : (coach.step >= idx ? 'c' : '')) + '">' + c + '</span>'; }).join('') + '</div>' +
-      '<div class="coachTitle">' + s.title + '</div><div class="coachWhy">' + s.why + '</div><p>' + (alt || s.text) + '</p>' +
-      '<div class="row wrap">' + (s.actions || []).map((a, i) => '<button class="on" data-a="' + i + '">' + a[0] + '</button>').join('') + '<button id="coSkip">Пропустить</button></div>';
+      '<div class="coachTitle">' + s.title + '</div><div class="coachWhy">' + s.why + '</div>' + (s.flow ? '<div class="coachFlow">' + s.flow + '</div>' : '') + '<p>' + (alt || s.text) + '</p>' +
+      (held_ok ? '<div class="coachOk">' + s.okText + '</div>' : '') +
+      '<div class="row wrap">' + (held_ok ? '' : (s.actions || []).map((a, i) => '<button class="on" data-a="' + i + '">' + a[0] + '</button>').join('')) +
+      (s.info || held_ok ? '<button class="on" id="coNext">Дальше →</button>' : '<button id="coSkip">Пропустить</button>') + '</div>';
     $('#coX').onclick = stopCoach;
-    $('#coSkip').onclick = () => { coach.step++; drawCoach(); };
+    if (s.info || held_ok) $('#coNext').onclick = () => { coach.done[coach.step] = true; coach.step++; drawCoach(); };
+    else $('#coSkip').onclick = () => { if (coach.advancing) return; coach.step++; drawCoach(); };
     coachBox.querySelectorAll('[data-a]').forEach(b => b.onclick = () => s.actions[+b.dataset.a][1]());
     highlight(coach.step);
   }
   function drawFinal() {
     highlight(-1); drop();
+    coachBox.classList.add('final'); updateReserve(); if (V.ready) V.view('iso');
     const sec = Math.round((Date.now() - coach.t0) / 1000);
     const okCh = c => STEPS.every((x, i) => x.ch !== c || coach.done[i]);
     // back to the training state: the labs start with every weakness open again
@@ -353,11 +415,12 @@
     coachBox.innerHTML = '<div class="coachHead"><b>🎉 Знакомство пройдено за ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') + '</b><button class="x" id="coX">×</button></div>' +
       '<p>За пару минут вы побывали и охранником, и взломщиком, и защитником. Это и есть SmartBox EDU.</p>' +
       '<div class="finalGrid">' +
-      [['💳 Карты', 'Пропуск по базе. В лабе 2 вы склонируете карту директора и закроете дыру проверкой сектора.'],
+      [['🧭 Устройство', 'Arduino читает карты, пульты и двигает замки. Raspberry Pi решает, кого пустить, ведёт журнал и раздаёт Wi-Fi.'],
+        ['💳 Карты', 'Пропуск по базе. В лабе 2 вы склонируете карту директора и закроете дыру проверкой сектора.'],
         ['📺 ИК-пульт', 'Код кнопки сверяется с базой стенда.'],
         ['📡 Радио 433 МГц', 'Записали и повторили кадр пульта: лаба 1. В бонусе подделаете даже плавающий код.'],
-        ['🖥 Сервер', 'Вошли по паролю с наклейки: лаба 4. Там же забытая отладка и открытая база с ключами.'],
-        ['🛡 Защита', 'Включили плавающий код, и повтор перестал работать. В каждой лабе стенд сам проверит ваше исправление.']]
+        ['🖥 Сервер', 'Вошли по паролю с наклейки и прочитали журнал в терминале. В лабе 4 ещё забытая отладка и открытая база с ключами, в лабе 3 прямой доступ к Arduino.'],
+        ['🛡 Защита', 'Включили плавающий код, повтор перестал работать, и стенд сам это проверил. Так устроена каждая лаба.']]
         .map(r => '<div class="' + (okCh(r[0]) ? 'ok' : '') + '"><b>' + (okCh(r[0]) ? '✓ ' : '○ ') + r[0] + '</b><span>' + r[1] + '</span></div>').join('') + '</div>' +
       '<div class="finalMore"><b>Что ещё в полной версии:</b> 4 лабораторные и бонус, базовый и продвинутый уровень, терминал Linux (udev, права файлов, sqlite), флаги за атаку и за исправление, кабинет преподавателя с результатами группы. Настоящий стенд печатается на 3D-принтере и собирается по пошаговой инструкции.</div>' +
       '<p class="muted" style="font-size:12px">Стенд вернулся в учебное состояние: все уязвимости снова открыты для лабораторных.</p>' +
@@ -366,10 +429,15 @@
     $('#coLabs').onclick = () => { stopCoach(); U.setTab('labs'); };
     $('#coTeach').onclick = () => { stopCoach(); U.setTab('teacher'); };
   }
+  X.on('termcmd', line => coachEvent({ termcmd: line }));
   function coachEvent(e) {
-    if (!coach.on || coach.step >= STEPS.length) return;
+    if (!coach.on || coach.advancing || coach.step >= STEPS.length) return;
     const s = STEPS[coach.step];
-    if (s.done && s.done(e)) advance();
+    if (s.hold && coach.done[coach.step]) return;
+    if (s.done && s.done(e)) {
+      if (s.hold) { coach.done[coach.step] = true; drawCoach(); }    // let them read the terminal, then "Дальше"
+      else advance();
+    }
   }
 
   // ------------------------------------------------------------------ boot
